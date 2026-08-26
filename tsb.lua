@@ -1,5 +1,5 @@
--- TSBG - Void Bringer (Smart Counter Check & Void Kill)
--- Tối ưu hóa riêng cho Delta Executor
+-- TSBG - Martial Artist (Instant Bring Dummy + Fast Ult + Void Kill)
+-- Tối ưu hóa gom Dummy tức thời trong 1 frame để tích nộ cực nhanh
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -16,42 +16,42 @@ local function GetSafeParent()
 end
 
 local TargetParent = GetSafeParent()
-if TargetParent:FindFirstChild("TSBGVoidHub") then
-    TargetParent.TSBGVoidHub:Destroy()
+if TargetParent:FindFirstChild("InstantDummyVoidHub") then
+    TargetParent.InstantDummyVoidHub:Destroy()
 end
 
--- Tạo Giao Diện Control
+-- Tạo Giao Diện UI
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "TSBGVoidHub"
+ScreenGui.Name = "InstantDummyVoidHub"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.Parent = TargetParent
 
 local MainFrame = Instance.new("Frame", ScreenGui)
-MainFrame.Size = UDim2.new(0, 220, 0, 140)
+MainFrame.Size = UDim2.new(0, 240, 0, 140)
 MainFrame.Position = UDim2.new(0.05, 0, 0.35, 0)
 MainFrame.BackgroundColor3 = Color3.fromRGB(15, 10, 20)
 MainFrame.Active = true
 MainFrame.Draggable = true
 
 local FrameCorner = Instance.new("UICorner", MainFrame) FrameCorner.CornerRadius = UDim.new(0, 8)
-local FrameStroke = Instance.new("UIStroke", MainFrame) FrameStroke.Color = Color3.fromRGB(255, 0, 70) FrameStroke.Thickness = 2
+local FrameStroke = Instance.new("UIStroke", MainFrame) FrameStroke.Color = Color3.fromRGB(0, 255, 170) FrameStroke.Thickness = 2
 
 local Title = Instance.new("TextLabel", MainFrame)
 Title.Size = UDim2.new(1, 0, 0, 30)
-Title.Text = "☠️ TWIN FANGS VOID KILL"
+Title.Text = "⚡ INSTANT DUMMY BRING & VOID"
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
 Title.Font = Enum.Font.GothamBold
-Title.TextSize = 11
+Title.TextSize = 10
 
-local KillBtn = Instance.new("TextButton", MainFrame)
-KillBtn.Size = UDim2.new(0.9, 0, 0, 40)
-KillBtn.Position = UDim2.new(0.05, 0, 0.28, 0)
-KillBtn.BackgroundColor3 = Color3.fromRGB(180, 20, 60)
-KillBtn.Text = "GOM + THẢ VOID (LỌC COUNTER)"
-KillBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-KillBtn.Font = Enum.Font.GothamBold
-KillBtn.TextSize = 9
-Instance.new("UICorner", KillBtn).CornerRadius = UDim.new(0, 6)
+local ComboBtn = Instance.new("TextButton", MainFrame)
+ComboBtn.Size = UDim2.new(0.9, 0, 0, 40)
+ComboBtn.Position = UDim2.new(0.05, 0, 0.28, 0)
+ComboBtn.BackgroundColor3 = Color3.fromRGB(0, 160, 120)
+ComboBtn.Text = "GOM DUMMY SIÊU TỐC + FULL COMBO"
+ComboBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ComboBtn.Font = Enum.Font.GothamBold
+ComboBtn.TextSize = 9
+Instance.new("UICorner", ComboBtn).CornerRadius = UDim.new(0, 6)
 
 local StatusLabel = Instance.new("TextLabel", MainFrame)
 StatusLabel.Size = UDim2.new(0.9, 0, 0, 30)
@@ -60,79 +60,174 @@ StatusLabel.BackgroundTransparency = 1
 StatusLabel.Text = "Trạng thái: Sẵn sàng"
 StatusLabel.TextColor3 = Color3.fromRGB(150, 150, 150)
 StatusLabel.Font = Enum.Font.Gotham
-StatusLabel.TextSize = 10
+StatusLabel.TextSize = 9
 
--- Kiểm tra xem đối phương có đang bật Counter (Saitama / Garou) hay không
+-- 1. Lọc người chơi dùng Counter
 local function IsCountering(player)
     if not player.Character then return false end
     local char = player.Character
     
-    -- Kiểm tra các Folder/Value chứa trạng thái Counter trong TSBG
     if char:FindFirstChild("Counter") or char:FindFirstChild("Countering") or char:FindFirstChild("IsCountering") then
         return true
     end
     
-    -- Kiểm tra Animation Counter đặc trưng của Saitama
     local humanoid = char:FindFirstChildOfClass("Humanoid")
     if humanoid and humanoid:FindFirstChild("Animator") then
         for _, track in pairs(humanoid.Animator:GetPlayingAnimationTracks()) do
-            local animId = track.Animation.AnimationId
-            -- Bỏ qua nếu có chứa ID hoặc tên animation counter
             if string.find(string.lower(track.Name), "counter") then
                 return true
             end
         end
     end
-    
     return false
 end
 
--- Logic Gom và Thả Void
-local isExecuting = false
+-- 2. Kiểm tra trạng thái Nộ
+local function IsAwakened()
+    local char = LocalPlayer.Character
+    if not char then return false end
+    
+    if char:FindFirstChild("Awakening") or char:FindFirstChild("Mode") or char:FindFirstChild("Awakened") then
+        return true
+    end
+    
+    local playerGui = LocalPlayer:FindFirstChild("PlayerGui")
+    if playerGui and playerGui:FindFirstChild("ScreenGui") then
+        local bar = playerGui.ScreenGui:FindFirstChild("MagicHealth") or playerGui.ScreenGui:FindFirstChild("AwakeningBar")
+        if bar and bar.Visible then
+            return true
+        end
+    end
+    return false
+end
 
-local function ExecuteVoidBring()
+-- 3. GOM DUMMY TRONG CHỚP MẮT (Hút tất cả Dummy ở xa về trong 1 Frame)
+local function InstantBringDummies()
     local myChar = LocalPlayer.Character
     if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
+    local targetCFrame = myChar.HumanoidRootPart.CFrame * CFrame.new(0, 0, -3.5)
 
-    -- Tọa độ Void (Dưới mặt đất - 500 studs)
-    local voidCFrame = CFrame.new(myChar.HumanoidRootPart.Position.X, -500, myChar.HumanoidRootPart.Position.Z)
-    
-    for _, player in pairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-            -- Chỉ kéo người KHÔNG bật Counter
-            if not IsCountering(player) then
+    for _, obj in pairs(workspace:GetChildren()) do
+        -- Lọc tất cả Model có Humanoid không phải người chơi thực (Dummy/NPC)
+        if obj:IsA("Model") and obj:FindFirstChild("Humanoid") and not Players:GetPlayerFromCharacter(obj) then
+            local dummyRoot = obj:FindFirstChild("HumanoidRootPart") or obj:FindFirstChild("Torso")
+            if dummyRoot then
                 pcall(function()
-                    local targetRoot = player.Character.HumanoidRootPart
-                    targetRoot.CFrame = voidCFrame
-                    targetRoot.Velocity = Vector3.new(0, -100, 0) -- Ép văng xuống vực
+                    dummyRoot.CFrame = targetCFrame
+                    dummyRoot.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                    dummyRoot.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
                 end)
             end
         end
     end
 end
 
-KillBtn.MouseButton1Click:Connect(function()
-    if isExecuting then return end
-    isExecuting = true
-    StatusLabel.Text = "Trạng thái: Đang xả chiêu + Thả Void..."
+-- 4. Vòng lặp Gom Dummy liên tục + Đánh M1 tích Nộ & Bấm G
+local function FastChargeAwakening()
+    StatusLabel.Text = "Trạng thái: Gom Dummy tích Nộ..."
     StatusLabel.TextColor3 = Color3.fromRGB(255, 200, 50)
+    
+    while not IsAwakened() do
+        -- Kéo dính tất cả Dummy ở xa về đúng 1 điểm trước mặt trong chớp mắt
+        InstantBringDummies()
+        
+        -- Bấm phím G (Kích hoạt Nộ ngay khi vừa đủ)
+        VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.G, false, game)
+        task.wait(0.01)
+        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.G, false, game)
+        
+        -- Spam đòn M1 để đánh trúng cụm Dummy gom sẵn
+        VirtualInputManager:SendMouseButtonEvent(0, 0, 0, true, game, 1)
+        task.wait(0.01)
+        VirtualInputManager:SendMouseButtonEvent(0, 0, 0, false, game, 1)
+        
+        task.wait(0.08) -- Tốc độ nhấp đòn cực nhanh
+    end
+    
+    StatusLabel.Text = "Trạng thái: Đã biến hình Nộ!"
+    StatusLabel.TextColor3 = Color3.fromRGB(0, 255, 170)
+    task.wait(0.3)
+end
 
-    -- Bấm phím số 2 (Kích hoạt Twin Fangs)
+-- 5. Gom Người Chơi & Thả Void (Chiêu 2 Twin Fangs Nộ)
+local isExecuting = false
+
+local function ExecuteVoidCombo()
+    local myChar = LocalPlayer.Character
+    if not myChar or not myChar:FindFirstChild("HumanoidRootPart") then return end
+    local myRoot = myChar.HumanoidRootPart
+    local originalCFrame = myRoot.CFrame
+
+    -- Kích hoạt Chiêu 2 (Twin Fangs Dạng Nộ)
     VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Two, false, game)
-    task.wait(0.05)
+    task.wait(0.03)
     VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Two, false, game)
 
-    -- Gom và kéo liên tục xuống Void trong thời gian thực thi chiêu (2 giây)
-    local startTime = tick()
-    local connection
-    connection = RunService.Heartbeat:Connect(function()
-        if tick() - startTime < 2 then
-            ExecuteVoidBring()
-        else
-            connection:Disconnect()
-            isExecuting = false
-            StatusLabel.Text = "Trạng thái: Sẵn sàng"
-            StatusLabel.TextColor3 = Color3.fromRGB(150, 150, 150)
+    -- GOM NGƯỜI CHƠI TRONG CHỚP MẮT (0.6s đầu để Hitbox bắt trọn)
+    StatusLabel.Text = "Trạng thái: Gom người chơi..."
+    StatusLabel.TextColor3 = Color3.fromRGB(255, 200, 50)
+    
+    local bringEndTime = tick() + 0.6
+    local targetVictims = {}
+
+    while tick() < bringEndTime do
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                if not IsCountering(player) then
+                    pcall(function()
+                        local victimRoot = player.Character.HumanoidRootPart
+                        -- Hút người chơi về vị trí gom
+                        victimRoot.CFrame = originalCFrame * CFrame.new(0, 0, -3.5)
+                        victimRoot.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                        
+                        if not table.find(targetVictims, player) then
+                            table.insert(targetVictims, player)
+                        end
+                    end)
+                end
+            end
         end
-    end)
+        RunService.Heartbeat:Wait()
+    end
+
+    -- THẢ VOID TỚI HẾT CHIÊU (~1.9s)
+    StatusLabel.Text = "Trạng thái: Đang thả Void..."
+    StatusLabel.TextColor3 = Color3.fromRGB(255, 50, 50)
+    
+    local voidCFrame = CFrame.new(originalCFrame.Position.X, -500, originalCFrame.Position.Z)
+    local skillEndTime = tick() + 1.9
+
+    while tick() < skillEndTime do
+        myRoot.CFrame = voidCFrame
+        for _, player in pairs(targetVictims) do
+            if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                pcall(function()
+                    local victimRoot = player.Character.HumanoidRootPart
+                    victimRoot.CFrame = voidCFrame * CFrame.new(0, 0, -3.5)
+                    victimRoot.AssemblyLinearVelocity = Vector3.new(0, -150, 0)
+                end)
+            end
+        end
+        RunService.Heartbeat:Wait()
+    end
+
+    -- Trở về vị trí ban đầu
+    myRoot.CFrame = originalCFrame
+end
+
+ComboBtn.MouseButton1Click:Connect(function()
+    if isExecuting then return end
+    isExecuting = true
+    
+    -- Bước 1: Gom Dummy tích nộ tốc độ cao (nếu chưa Awakening)
+    if not IsAwakened() then
+        FastChargeAwakening()
+    end
+    
+    -- Bước 2: Gom người chơi và thả Void
+    ExecuteVoidCombo()
+    
+    isExecuting = false
+    StatusLabel.Text = "Trạng thái: Sẵn sàng"
+    StatusLabel.TextColor3 = Color3.fromRGB(150, 150, 150)
 end)
